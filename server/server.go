@@ -22,6 +22,7 @@ import (
 	"github.com/peterbourgon/ff/v3"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"github.com/unrolled/secure"
 	"go.icco.me/gutil/logging"
 	"go.icco.me/gutil/tracing"
 	"go.icco.me/hayden"
@@ -196,9 +197,13 @@ func loadConfig() *hayden.ConfigFile {
 	return cf
 }
 
+// csp fits the status page: inline styles, a same-origin favicon, no scripts.
+const csp = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
 func router(baseCtx context.Context, store *hayden.Store, scanner *hayden.Scanner, scheduler *hayden.Scheduler, apiToken string, registry *prometheus.Registry) http.Handler {
 	r := chi.NewRouter()
 	r.Use(logging.Middleware(log.Desugar()))
+	r.Use(secure.New(secure.Options{ContentSecurityPolicy: csp}).Handler)
 
 	r.Method(http.MethodGet, "/metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
 
